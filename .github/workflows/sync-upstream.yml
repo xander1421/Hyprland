@@ -122,10 +122,8 @@ jobs:
           fi
 
           pr_num=$(gh pr list --state open --head "$SYNC_BRANCH" --base "$TARGET_BRANCH" --json number --jq '.[0].number // empty')
-          pr_body="Automated sync of \`hyprwm/Hyprland@${UPSTREAM_BRANCH}\` (\`${UPSTREAM_SHA}\`, \`${{ steps.check.outputs.ahead_count }}\` commit(s) ahead).
-
-- Fork gatekeeper removals (\`vouch-*\`, \`discussion_moderation.yml\`, \`codeownersplus.yml\`) are preserved.
-- Review CI results before merging into \`${TARGET_BRANCH}\`."
+          pr_body=$(printf 'Automated sync of `hyprwm/Hyprland@%s` (`%s`, `%s` commit(s) ahead).\n\n- Fork gatekeeper removals (`vouch-*`, `discussion_moderation.yml`, `codeownersplus.yml`) are preserved.\n- Review CI results before merging into `%s`.' \
+            "$UPSTREAM_BRANCH" "$UPSTREAM_SHA" "${{ steps.check.outputs.ahead_count }}" "$TARGET_BRANCH")
 
           if [[ -z "$pr_num" ]]; then
             gh pr create --base "$TARGET_BRANCH" --head "$SYNC_BRANCH" \
