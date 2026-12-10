@@ -1,15 +1,38 @@
-name: Do not open issues, go to discussions please!
-description: Do not open an issue
+name: Bug Report
+description: Report a bug (human or AI-assisted reports welcome)
 body:
-  - type: checkboxes
+  - type: input
     attributes:
-      label: Please close this issue.
-      description: Users cannot open issues. I want my issue to be closed.
-      options:
-        - label: Yes, I want this issue to be closed.
-          required: true
-
+      label: Hyprland version
+      description: |
+        Output of `hyprctl version` or `Hyprland --version`.
+      placeholder: |
+        v0.xx.x
+    validations:
+      required: true
   - type: textarea
-    id: body
     attributes:
-      label: Issue body
+      label: What's the bug?
+      description: |
+        What went wrong?
+      placeholder: |
+        Describe the issue and expected vs actual behavior...
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Reproduction steps
+      description: |
+        How can this be reproduced?
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: false
+  - type: textarea
+    attributes:
+      label: Logs / attachments
+      description: |
+        Relevant logs, crash reports, or config snippets.
+    validations:
+      required: false

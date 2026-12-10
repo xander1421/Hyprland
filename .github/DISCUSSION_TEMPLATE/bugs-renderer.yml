@@ -1,10 +1,4 @@
 body:
-  - type: markdown
-    attributes:
-      value: |
-        > [!IMPORTANT]
-        > Please do **not** use AI to report bugs. Fill this report with your own words. We don't care about your poor grammar.
-        > It's much more clear to us if you don't use AI and instead write a clear, concise report yourself.
   - type: input
     attributes:
       label: Hyprland version
@@ -58,8 +52,5 @@ body:
             I have searched **all** (open and closed) discussions and issues and my problem is not there.
           required: true
         - label: |
-            I have read the [Code of Conduct](https://github.com/hyprwm/.github/blob/main/policies/CODE_OF_CONDUCT.md) and agree to follow it.
-          required: true
-        - label: |
-            I wrote this request with my own hands, my own keyboard, and in my own words.
+            I have read the [Code of Conduct](https://github.com/xander1421/Hyprland/blob/main/CODE_OF_CONDUCT.md) and agree to follow it.
           required: true
