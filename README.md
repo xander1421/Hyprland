@@ -20,6 +20,8 @@ easy IPC, much more QoL stuff than other compositors and more...
 <br>
 <br>
 
+> **AI-Friendly Fork (`xander1421/Hyprland`):** All pull requests, bug reports, issues, and discussions are welcome — human-written, AI-assisted, or AI-driven. There are no vouching gates or contributor restrictions; contributions are evaluated strictly on working code, tests, and making this a better product.
+
 ---
 
 **[<kbd> <br> Install <br> </kbd>][Install]** 
@@ -88,6 +90,14 @@ easy IPC, much more QoL stuff than other compositors and more...
 
 </div>
 
+# Contributing
+
+This is an open, **AI-friendly fork** of `hyprwm/Hyprland`. **All PRs are welcome** — we do not discriminate against people or tools (human, AI-assisted, or autonomous) trying to help fix bugs, add tests, or improve the product.
+
+- No vouching or human-only attestation is required to open issues, discussions, or pull requests.
+- See [AGENTS.md](AGENTS.md) for code style, conventions, and verification expectations.
+- Upstream updates from `hyprwm/Hyprland` are synced via [sync-upstream.yml](.github/workflows/sync-upstream.yml).
+
 # Special Thanks
 
 <br>
@@ -111,14 +121,14 @@ easy IPC, much more QoL stuff than other compositors and more...
 [Stars]: https://starchart.cc/hyprwm/Hyprland
 [Hypr]: https://github.com/hyprwm/Hypr
 
-[Pull Requests]: https://github.com/hyprwm/Hyprland/pulls
-[Issues]: https://github.com/hyprwm/Hyprland/issues
+[Pull Requests]: https://github.com/xander1421/Hyprland/pulls
+[Issues]: https://github.com/xander1421/Hyprland/issues
 [Todo]: https://github.com/hyprwm/Hyprland/projects?type=beta
 
-[Contribute]: https://wiki.hypr.land/contributing-and-debugging/
+[Contribute]: #contributing
 [Install]: https://wiki.hypr.land/getting-started/installation/
 [Quick Start]: https://wiki.hypr.land/getting-started/master-tutorial/
-[Workflow]: https://github.com/hyprwm/Hyprland/actions/workflows/ci.yaml
+[Workflow]: https://github.com/xander1421/Hyprland/actions/workflows/ci.yaml
 [License]: LICENSE
 
 
@@ -140,11 +150,11 @@ easy IPC, much more QoL stuff than other compositors and more...
 
 <!----------------------------------{ Badges }--------------------------------->
 
-[Badge Workflow]: https://github.com/hyprwm/Hyprland/actions/workflows/ci.yaml/badge.svg
+[Badge Workflow]: https://github.com/xander1421/Hyprland/actions/workflows/ci.yaml/badge.svg
 
-[Badge Issues]: https://img.shields.io/github/issues/hyprwm/Hyprland
-[Badge Pull Requests]: https://img.shields.io/github/issues-pr/hyprwm/Hyprland
-[Badge Language]: https://img.shields.io/github/languages/top/hyprwm/Hyprland
-[Badge License]: https://img.shields.io/github/license/hyprwm/Hyprland
+[Badge Issues]: https://img.shields.io/github/issues/xander1421/Hyprland
+[Badge Pull Requests]: https://img.shields.io/github/issues-pr/xander1421/Hyprland
+[Badge Language]: https://img.shields.io/github/languages/top/xander1421/Hyprland
+[Badge License]: https://img.shields.io/github/license/xander1421/Hyprland
 [Badge Lines]: https://img.shields.io/tokei/lines/github/hyprwm/Hyprland
 [Badge Hi Mom]: https://img.shields.io/badge/Hi-mom!-ff69b4
