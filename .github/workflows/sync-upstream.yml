@@ -30,6 +30,8 @@ jobs:
         .github/workflows/codeownersplus.yml
         .github/vouch_pr_message.md
         .github/vouch_issue_message.md
+        .codeowners
+        codeowners.toml
       GH_TOKEN: ${{ secrets.SYNC_PAT || secrets.GITHUB_TOKEN }}
     steps:
       - name: Checkout fork

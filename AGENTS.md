@@ -55,3 +55,8 @@
 - No vouching or human-only attestation is required to contribute to this fork.
 - Note any AI assistance briefly when helpful for review, and report only verified build and test results.
 
+## Fork Maintainership & Merges
+
+- `xander1421` is currently the sole maintainer of this fork.
+- No external reviewer approval or `CODEOWNERS` sign-off is required; self-merging PRs (direct merge on GitHub without a self-approve review) and direct pushes to `main` are allowed.
+
