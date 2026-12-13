@@ -149,6 +149,11 @@ SP<CAlgorithm> CSpace::algorithm() const {
 void CSpace::recalculate(eRecalculateReason reason) {
     recheckWorkArea();
 
+    // Same case the layoutChanged listener guards: a workspace that lost its monitor
+    // (seen mid fullscreen transition with XWayland clients) has no work area to lay out against.
+    if (m_parent && !m_parent->m_monitor)
+        return;
+
     if (m_algorithm)
         m_algorithm->recalculate(reason);
 }
