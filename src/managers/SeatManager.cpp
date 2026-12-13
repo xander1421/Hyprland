@@ -344,6 +344,10 @@ void CSeatManager::sendKeyboardMods(uint32_t depressed, uint32_t latched, uint32
     }
 }
 
+bool CSeatManager::pointerFocusInTree(SP<CWLSurfaceResource> root) const {
+    return surfaceInTree(root, m_state.pointerFocus.lock());
+}
+
 void CSeatManager::setPointerFocus(SP<CWLSurfaceResource> surf, const Vector2D& local) {
     const bool dndActive = PROTO::data && PROTO::data->dndActive();
 
@@ -506,6 +510,9 @@ void CSeatManager::sendPointerAxis(uint32_t timeMs, wl_pointer_axis axis, double
 }
 
 void CSeatManager::sendTouchDown(SP<CWLSurfaceResource> surf, uint32_t timeMs, int32_t id, const Vector2D& local) {
+    if (!surf)
+        return;
+
     m_listeners.touchSurfaceDestroy.reset();
 
     m_state.touchFocusResource.reset();
@@ -642,8 +649,8 @@ void CSeatManager::sendTouchOrientation(int32_t id, double angle) {
     }
 }
 
-void CSeatManager::refocusGrab() {
-    if (!m_seatGrab)
+void CSeatManager::refocusGrab(bool keyboard, bool pointer) {
+    if (!m_seatGrab || (!keyboard && !pointer))
         return;
 
     if (!m_seatGrab->m_surfs.empty()) {
@@ -661,17 +668,17 @@ void CSeatManager::refocusGrab() {
             if (!b->containsPoint(MOUSE))
                 continue;
 
-            if (m_seatGrab->m_keyboard)
+            if (keyboard)
                 setKeyboardFocus(s.lock());
-            if (m_seatGrab->m_pointer)
+            if (pointer)
                 setPointerFocus(s.lock(), MOUSE - b->pos());
             return;
         }
 
         SP<CWLSurfaceResource> surf = m_seatGrab->m_surfs.at(0).lock();
-        if (m_seatGrab->m_keyboard)
+        if (keyboard)
             setKeyboardFocus(surf);
-        if (m_seatGrab->m_pointer)
+        if (pointer)
             setPointerFocus(surf, {});
     }
 }
@@ -860,7 +867,7 @@ void CSeatManager::setGrab(SP<CSeatGrab> grab) {
 
     m_seatGrab = grab;
 
-    refocusGrab();
+    refocusGrab(grab->m_keyboard, grab->m_pointer);
 }
 
 void CSeatManager::resendEnterEvents() {
@@ -877,7 +884,10 @@ void CSeatManager::resendEnterEvents() {
 }
 
 bool CSeatGrab::accepts(SP<CWLSurfaceResource> surf) {
-    return std::ranges::find(m_surfs, surf) != m_surfs.end();
+    if (!m_includeSubsurfaces)
+        return std::ranges::find(m_surfs, surf) != m_surfs.end();
+
+    return std::ranges::any_of(m_surfs, [&surf](const auto& root) { return surfaceInTree(root.lock(), surf); });
 }
 
 void CSeatGrab::add(SP<CWLSurfaceResource> surf) {
@@ -885,9 +895,16 @@ void CSeatGrab::add(SP<CWLSurfaceResource> surf) {
 }
 
 void CSeatGrab::remove(SP<CWLSurfaceResource> surf) {
-    std::erase(m_surfs, surf);
-    if ((m_keyboard && g_pSeatManager->m_state.keyboardFocus == surf) || (m_pointer && g_pSeatManager->m_state.pointerFocus == surf))
-        g_pSeatManager->refocusGrab();
+    if (!std::erase(m_surfs, surf) || g_pSeatManager->m_seatGrab.get() != this)
+        return;
+
+    const auto lostFocus = [&](SP<CWLSurfaceResource> focus) {
+        if (!m_includeSubsurfaces)
+            return focus && focus == surf;
+        return surfaceInTree(surf, focus) && !accepts(focus);
+    };
+    const auto& state = g_pSeatManager->m_state;
+    g_pSeatManager->refocusGrab(m_keyboard && lostFocus(state.keyboardFocus.lock()), m_pointer && lostFocus(state.pointerFocus.lock()));
 }
 
 void CSeatGrab::setCallback(std::function<void()> onEnd_) {
