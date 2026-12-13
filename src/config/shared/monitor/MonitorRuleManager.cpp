@@ -184,6 +184,10 @@ void CMonitorRuleManager::ensureMonitorStatus() {
 
         if (m->m_enabled == m->m_activeMonitorRule.m_disabled)
             m->m_activeMonitorRule.m_disabled ? m->onDisconnect() : m->onConnect(true);
+        else if (!m->m_activeMonitorRule.m_disabled) {
+            ensureVRR(m);
+            m->scheduleFrame();
+        }
     }
 
     for (auto const& w : Desktop::windowState()->windows()) {
