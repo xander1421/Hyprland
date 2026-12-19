@@ -25,16 +25,16 @@
 #include "../pointer/PointerManager.hpp"
 #include "../pointer/PointerController.hpp"
 #include "../layout/target/Target.hpp"
-#include "../managers/eventLoop/EventLoopManager.hpp"
+#include "../eventLoop/EventLoopManager.hpp"
 #include "../protocols/core/Compositor.hpp"
 #include "../protocols/core/DataDevice.hpp"
 #include "../render/Renderer.hpp"
 #include "../ipc/s2/S2.hpp"
-#include "../managers/screenshare/ScreenshareManager.hpp"
+#include "../screenshare/ScreenshareManager.hpp"
 #include "../animation/AnimationManager.hpp"
 #include "../animation/WorkspaceAnimationController.hpp"
-#include "../managers/input/InputManager.hpp"
-#include "../managers/fullscreen/FullscreenController.hpp"
+#include "../input/InputManager.hpp"
+#include "../fullscreen/FullscreenController.hpp"
 #include "../errorOverlay/Overlay.hpp"
 #include "../layout/LayoutManager.hpp"
 #include "../layout/space/Space.hpp"
@@ -43,8 +43,8 @@
 #include "../helpers/cm/ColorManagement.hpp"
 #include "../state/MonitorState.hpp"
 #include "../state/MonitorLayoutController.hpp"
-#include "../state/WorkspacePlacementController.hpp"
-#include "../state/WorkspaceState.hpp"
+#include "../state/workspace/PlacementController.hpp"
+#include "../state/workspace/State.hpp"
 #include "../state/workspace/LifecyclePolicyAdapter.hpp"
 #include "../workspace/query/Query.hpp"
 #include "../helpers/time/Time.hpp"
@@ -80,40 +80,30 @@ using namespace Desktop::View;
 using namespace Render::GL;
 using namespace Monitor;
 
-constexpr const char* drmFormatToString(uint32_t drmFormat) {
-    switch (drmFormat) {
-        case DRM_FORMAT_XRGB2101010: return "DRM_FORMAT_XRGB2101010";
-        case DRM_FORMAT_XBGR2101010: return "DRM_FORMAT_XBGR2101010";
-        case DRM_FORMAT_XRGB8888: return "DRM_FORMAT_XRGB8888";
-        case DRM_FORMAT_XBGR8888: return "DRM_FORMAT_XBGR8888";
-        default: return "Invalid";
-    }
-}
-
 CMonitor::CMonitor(SP<Aquamarine::IOutput> output_) : m_name(output_->name), m_state(this), m_output(output_), m_imageDescription(getDefaultImageDescription()) {
     Animation::mgr()->createAnimation(0.f, m_specialFade, Config::animationTree()->getAnimationPropertyConfig("specialWorkspaceIn"), AVARDAMAGE_NONE);
-    m_specialFade->setUpdateCallback([this](auto) { g_pHyprRenderer->damageMonitor(m_self.lock()); });
+    m_specialFade->setUpdateCallback([this](auto) { Render::renderer()->damageMonitor(m_self.lock()); });
     Animation::mgr()->createAnimation(0.f, m_specialDim, Config::animationTree()->getAnimationPropertyConfig("specialWorkspaceIn"), AVARDAMAGE_NONE);
-    m_specialDim->setUpdateCallback([this](auto) { g_pHyprRenderer->damageMonitor(m_self.lock()); });
+    m_specialDim->setUpdateCallback([this](auto) { Render::renderer()->damageMonitor(m_self.lock()); });
     Animation::mgr()->createAnimation(0.f, m_specialBlur, Config::animationTree()->getAnimationPropertyConfig("specialWorkspaceIn"), AVARDAMAGE_NONE);
-    m_specialBlur->setUpdateCallback([this](auto) { g_pHyprRenderer->damageMonitor(m_self.lock()); });
+    m_specialBlur->setUpdateCallback([this](auto) { Render::renderer()->damageMonitor(m_self.lock()); });
     static auto PZOOMFACTOR = CConfigValue<Config::FLOAT>("cursor:zoom_factor");
     Animation::mgr()->createAnimation(*PZOOMFACTOR, m_cursorZoom, Config::animationTree()->getAnimationPropertyConfig("zoomFactor"), AVARDAMAGE_NONE);
-    m_cursorZoom->setUpdateCallback([this](auto) { g_pHyprRenderer->damageMonitor(m_self.lock()); });
+    m_cursorZoom->setUpdateCallback([this](auto) { Render::renderer()->damageMonitor(m_self.lock()); });
     Animation::mgr()->createAnimation(0.F, m_zoomAnimProgress, Config::animationTree()->getAnimationPropertyConfig("monitorAdded"), AVARDAMAGE_NONE);
-    m_zoomAnimProgress->setUpdateCallback([this](auto) { g_pHyprRenderer->damageMonitor(m_self.lock()); });
+    m_zoomAnimProgress->setUpdateCallback([this](auto) { Render::renderer()->damageMonitor(m_self.lock()); });
     Animation::mgr()->createAnimation(0.F, m_backgroundOpacity, Config::animationTree()->getAnimationPropertyConfig("monitorAdded"), AVARDAMAGE_NONE);
-    m_backgroundOpacity->setUpdateCallback([this](auto) { g_pHyprRenderer->damageMonitor(m_self.lock()); });
+    m_backgroundOpacity->setUpdateCallback([this](auto) { Render::renderer()->damageMonitor(m_self.lock()); });
     Animation::mgr()->createAnimation(0.F, m_dpmsBlackOpacity, Config::animationTree()->getAnimationPropertyConfig("fadeDpms"), AVARDAMAGE_NONE);
-    m_dpmsBlackOpacity->setUpdateCallback([this](auto) { g_pHyprRenderer->damageMonitor(m_self.lock()); });
+    m_dpmsBlackOpacity->setUpdateCallback([this](auto) { Render::renderer()->damageMonitor(m_self.lock()); });
 
     m_commitCoordinator = makeUnique<COutputCommitCoordinator>(this);
 }
 
 CMonitor::~CMonitor() {
     m_events.destroy.emit();
-    if (g_pHyprRenderer && g_pHyprRenderer->glBackend())
-        g_pHyprRenderer->glBackend()->destroyMonitorResources(m_self);
+    if (Render::renderer() && Render::renderer()->glBackend())
+        Render::renderer()->glBackend()->destroyMonitorResources(m_self);
 }
 
 void CMonitor::onConnect(bool noRule) {
@@ -123,7 +113,7 @@ void CMonitor::onConnect(bool noRule) {
     m_zoomAnimProgress->setValueAndWarp(0.F);
     m_zoomAnimFrameCounter = 0;
 
-    g_pEventLoopManager->doLater([] {
+    EventLoop::mgr()->doLater([] {
         State::Workspace::placementController()->ensurePersistentWorkspacesPresent(
             nullptr, [](PHLWORKSPACE ws, PHLMONITOR mon, bool noWarp) { State::Workspace::placementController()->moveWorkspaceToMonitor(ws, mon, noWarp); });
         State::Workspace::placementController()->ensureWorkspacesOnAssignedMonitors(
@@ -192,11 +182,11 @@ void CMonitor::onConnect(bool noRule) {
             }
 
             // damage the entire display to force a frame immediately
-            g_pEventLoopManager->doLater([self = m_self] {
+            EventLoop::mgr()->doLater([self = m_self] {
                 if (!self)
                     return;
 
-                g_pHyprRenderer->damageMonitor(self.lock());
+                Render::renderer()->damageMonitor(self.lock());
             });
         }
 
@@ -204,12 +194,12 @@ void CMonitor::onConnect(bool noRule) {
         // this becomes really noticeable in new render scheduling. causing firefox to simply wait for a new frame callback.
         // when nothing is scheduling new frames.
         auto mon = m_self.lock();
-        if (!isMirror() && !g_pHyprRenderer->shouldRenderMonitor(mon)) {
+        if (!isMirror() && !Render::renderer()->shouldRenderMonitor(mon)) {
             auto const NOW = Time::steadyNow();
             if (m_activeWorkspace)
-                g_pHyprRenderer->sendFrameEventsToWorkspace(mon, m_activeWorkspace, NOW);
+                Render::renderer()->sendFrameEventsToWorkspace(mon, m_activeWorkspace, NOW);
             if (m_activeSpecialWorkspace)
-                g_pHyprRenderer->sendFrameEventsToWorkspace(mon, m_activeSpecialWorkspace, NOW);
+                Render::renderer()->sendFrameEventsToWorkspace(mon, m_activeSpecialWorkspace, NOW);
         }
 
         m_frameScheduler->onPresented();
@@ -355,8 +345,8 @@ void CMonitor::onConnect(bool noRule) {
     if (!Desktop::focusState()->monitor()) // set the last monitor if it isn't set yet
         Desktop::focusState()->rawMonitorFocus(m_self.lock());
 
-    g_pHyprRenderer->arrangeLayersForMonitor(m_id);
-    g_layoutManager->recalculateMonitor(m_self.lock());
+    Render::renderer()->arrangeLayersForMonitor(m_id);
+    Layout::mgr()->recalculateMonitor(m_self.lock());
 
     // ensure VRR (will enable if necessary)
     Config::monitorRuleMgr()->ensureVRR(m_self.lock());
@@ -387,7 +377,7 @@ void CMonitor::onConnect(bool noRule) {
 void CMonitor::onDisconnect(bool destroy) {
     Event::bus()->m_events.monitor.preRemoved.emit(m_self.lock());
     CScopeGuard x = {[this]() {
-        if (g_pCompositor->m_isShuttingDown)
+        if (Core::compositor()->m_isShuttingDown)
             return;
         IPC::Socket2::sock()->postEvent({"monitorremoved", m_name});
         IPC::Socket2::sock()->postEvent({"monitorremovedv2", std::format("{},{},{}", m_id, m_name, m_shortDescription)});
@@ -400,14 +390,14 @@ void CMonitor::onDisconnect(bool destroy) {
     m_commitCoordinator->cancelPending();
     clearModeRetry();
 
-    if (!m_enabled || g_pCompositor->m_isShuttingDown)
+    if (!m_enabled || Core::compositor()->m_isShuttingDown)
         return;
 
     LOG(Log::DEBUG, "onDisconnect called for {}", m_name);
 
     m_events.disconnect.emit();
-    if (g_pHyprRenderer && g_pHyprRenderer->glBackend())
-        g_pHyprRenderer->glBackend()->destroyMonitorResources(m_self);
+    if (Render::renderer() && Render::renderer()->glBackend())
+        Render::renderer()->glBackend()->destroyMonitorResources(m_self);
 
     // Cleanup everything. Move windows back, snap cursor, shit.
     PHLMONITOR BACKUPMON = nullptr;
@@ -420,7 +410,7 @@ void CMonitor::onDisconnect(bool destroy) {
 
     // remove mirror
     if (m_mirrorOf) {
-        m_mirrorOf->m_mirrors.erase(std::ranges::find_if(m_mirrorOf->m_mirrors, [&](const auto& other) { return other == m_self; }));
+        std::erase(m_mirrorOf->m_mirrors, m_self);
 
         // unlock software for mirrored monitor
         Pointer::mgr()->unlockSoftwareForMonitor(m_mirrorOf.lock());
@@ -459,11 +449,8 @@ void CMonitor::onDisconnect(bool destroy) {
     if (BACKUPMON) {
         // snap cursor
         Pointer::pointerController()->warpTo(BACKUPMON->m_position + BACKUPMON->m_transformedSize / 2.F, true);
-    } else {
-        Desktop::focusState()->surface().reset();
-        Desktop::focusState()->window().reset();
-        Desktop::focusState()->monitor().reset();
-    }
+    } else
+        Desktop::focusState()->resetWindowFocus();
 
     if (m_activeWorkspace)
         m_activeWorkspace->setVisible(false);
@@ -481,7 +468,7 @@ void CMonitor::onDisconnect(bool destroy) {
     if (Desktop::focusState()->monitor() == m_self)
         Desktop::focusState()->rawMonitorFocus(BACKUPMON);
 
-    if (g_pHyprRenderer->m_mostHzMonitor == m_self) {
+    if (Render::renderer()->m_mostHzMonitor == m_self) {
         int        mostHz         = 0;
         PHLMONITOR pMonitorMostHz = nullptr;
 
@@ -492,7 +479,7 @@ void CMonitor::onDisconnect(bool destroy) {
             }
         }
 
-        g_pHyprRenderer->m_mostHzMonitor = pMonitorMostHz;
+        Render::renderer()->m_mostHzMonitor = pMonitorMostHz;
     }
 }
 
@@ -598,7 +585,7 @@ void CMonitor::onImageDescriptionChanged() {
         PROTO::colorManagement->onMonitorImageDescriptionChanged(m_self);
     m_blurFBDirty = true;
     // the output's colour transform changed, so everything already composited is stale
-    g_pHyprRenderer->damageMonitor(m_self.lock());
+    Render::renderer()->damageMonitor(m_self.lock());
     m_events.imageDescriptionChanged.emit();
 }
 
@@ -878,7 +865,7 @@ bool CMonitor::applyMonitorRule(Config::CMonitorRule&& pMonitorRule) {
     }
 
     // try requested as custom mode jic it works
-    if (!success && RULE->m_resolution != Vector2D() && RULE->m_resolution != Vector2D(-1, -1) && RULE->m_resolution != Vector2D(-1, -2)) {
+    if (!success && RULE->m_resolution.x > 0 && RULE->m_resolution.y > 0) {
         auto        refreshRate = m_output->getBackend()->type() == Aquamarine::eBackendType::AQ_BACKEND_DRM ? RULE->m_refreshRate * 1000 : 0;
         auto        mode        = makeShared<Aquamarine::SOutputMode>(Aquamarine::SOutputMode{.pixelSize = RULE->m_resolution, .refreshRate = refreshRate});
         std::string modeStr     = std::format("{:X0}@{:.2f}Hz", mode->pixelSize, mode->refreshRate / 1000.f);
@@ -888,7 +875,7 @@ bool CMonitor::applyMonitorRule(Config::CMonitorRule&& pMonitorRule) {
         if (m_state.test()) {
             LOG(Log::DEBUG, "Monitor {}: requested {}, using custom mode {}", m_name, requestedStr, modeStr);
 
-            refreshRate     = mode->refreshRate / 1000.f;
+            m_refreshRate   = mode->refreshRate / 1000.f;
             m_size          = mode->pixelSize;
             m_currentMode   = mode;
             m_customDrmMode = {};
@@ -1018,8 +1005,8 @@ bool CMonitor::applyMonitorRule(Config::CMonitorRule&& pMonitorRule) {
     if (WAS10B != m_enabled10bit || OLDPIXELSIZE != m_pixelSize || OLDTRANSFORMEDSIZE != m_transformedSize) {
         m_resources.reset(); // TODO skip for 10bit change and fp16?
 
-        if (g_pHyprRenderer && g_pHyprRenderer->glBackend())
-            g_pHyprRenderer->glBackend()->destroyMonitorResources(m_self);
+        if (Render::renderer() && Render::renderer()->glBackend())
+            Render::renderer()->glBackend()->destroyMonitorResources(m_self);
     }
 
     applyMonitorRuleSoft(std::move(pMonitorRule));
@@ -1048,9 +1035,9 @@ void CMonitor::scheduleModeRetry() {
 
     LOG(Log::WARN, "Monitor {} failed to find a valid mode, retrying in 1s ({}/{})", m_name, m_modeRetryCount, MAX_MODE_RETRIES);
 
-    m_modeRetryTimer = makeShared<CEventLoopTimer>(
+    m_modeRetryTimer = makeShared<EventLoop::CEventLoopTimer>(
         RETRY_DELAY,
-        [self = m_self](SP<CEventLoopTimer>, void*) {
+        [self = m_self](SP<EventLoop::CEventLoopTimer>, void*) {
             const auto PMONITOR = self.lock();
             if (!PMONITOR)
                 return;
@@ -1064,7 +1051,7 @@ void CMonitor::scheduleModeRetry() {
             PMONITOR->applyMonitorRule(std::move(rule));
         },
         nullptr);
-    g_pEventLoopManager->addTimer(m_modeRetryTimer);
+    EventLoop::mgr()->addTimer(m_modeRetryTimer);
 }
 
 void CMonitor::clearModeRetry() {
@@ -1074,12 +1061,12 @@ void CMonitor::clearModeRetry() {
         return;
 
     m_modeRetryTimer->cancel();
-    g_pEventLoopManager->removeTimer(m_modeRetryTimer);
+    EventLoop::mgr()->removeTimer(m_modeRetryTimer);
     m_modeRetryTimer.reset();
 }
 
 void CMonitor::scheduleFrame(Aquamarine::IOutput::scheduleFrameReason reason) {
-    if ((g_pCompositor->m_aqBackend->hasSession() && !g_pCompositor->m_aqBackend->session->active) || !g_pCompositor->m_sessionActive)
+    if ((Core::compositor()->m_aqBackend->hasSession() && !Core::compositor()->m_aqBackend->session->active) || !Core::compositor()->m_sessionActive)
         return;
 
     if (!m_enabled)
@@ -1120,7 +1107,7 @@ bool CMonitor::shouldSkipScheduleFrameOnMouseEvent() {
 
     // skip scheduling extra frames for fullsreen apps with vrr
     const auto FULLSCREEN_WINDOW  = Fullscreen::controller()->getFullscreenWindow(m_self.lock());
-    const bool shouldRenderCursor = g_pHyprRenderer->shouldRenderCursor();
+    const bool shouldRenderCursor = Render::renderer()->shouldRenderCursor();
     const bool noBreak            = FULLSCREEN_WINDOW && (*PNOBREAK == 1 || (*PNOBREAK == 2 && FULLSCREEN_WINDOW->getContentType() == CONTENT_TYPE_GAME));
     const bool shouldSkip         = (!shouldRenderCursor || noBreak) && m_output->state->state().adaptiveSync;
 
@@ -1249,7 +1236,7 @@ void CMonitor::setMirror(const std::string& mirrorOf) {
         // disable mirroring
 
         if (m_mirrorOf) {
-            m_mirrorOf->m_mirrors.erase(std::ranges::find_if(m_mirrorOf->m_mirrors, [&](const auto& other) { return other == m_self; }));
+            std::erase(m_mirrorOf->m_mirrors, m_self);
 
             // unlock software for mirrored monitor
             Pointer::mgr()->unlockSoftwareForMonitor(m_mirrorOf.lock());
@@ -1350,11 +1337,11 @@ void CMonitor::changeWorkspace(const PHLWORKSPACE& pWorkspace, eWorkspaceChangeP
     if (pWorkspace == m_activeWorkspace)
         return;
 
-    auto constraintGuard = g_pInputManager->pointerConstraints().suspend();
+    auto constraintGuard = Input::mgr()->pointerConstraints().suspend();
 
     if (!(flag & WORKSPACE_CHANGE_INTERNAL)) {
-        g_pInputManager->m_emptyFocusCursorSet = false;
-        g_pInputManager->releaseAllMouseButtons();
+        Input::mgr()->m_emptyFocusCursorSet = false;
+        Input::mgr()->releaseAllMouseButtons();
     }
 
     const auto POLDWORKSPACE = m_activeWorkspace;
@@ -1390,7 +1377,7 @@ void CMonitor::changeWorkspace(const PHLWORKSPACE& pWorkspace, eWorkspaceChangeP
 
             if (!pWindow) {
                 if (*PFOLLOWMOUSE == 1)
-                    pWindow = Desktop::viewState()->hitTest().windowAt(g_pInputManager->getMouseCoordsInternal(),
+                    pWindow = Desktop::viewState()->hitTest().windowAt(Input::mgr()->getMouseCoordsInternal(),
                                                                        Desktop::View::RESERVED_EXTENTS | Desktop::View::INPUT_EXTENTS | Desktop::View::ALLOW_FLOATING);
 
                 if (!pWindow)
@@ -1404,9 +1391,9 @@ void CMonitor::changeWorkspace(const PHLWORKSPACE& pWorkspace, eWorkspaceChangeP
         }
 
         if (!(flag & WORKSPACE_CHANGE_NO_MOUSE_MOVE))
-            g_pInputManager->simulateMouseMovement();
+            Input::mgr()->simulateMouseMovement();
 
-        g_layoutManager->recalculateMonitor(m_self.lock(), Layout::CLayoutManager::RECALCULATE_MONITOR_REASON_WORKSPACE_CHANGE);
+        Layout::mgr()->recalculateMonitor(m_self.lock(), Layout::CLayoutManager::RECALCULATE_MONITOR_REASON_WORKSPACE_CHANGE);
 
         if (!(flag & WORKSPACE_CHANGE_NO_FOCUS)) {
             IPC::Socket2::sock()->postEvent({"workspace", pWorkspace->addressableName()});
@@ -1423,7 +1410,7 @@ void CMonitor::changeWorkspace(const PHLWORKSPACE& pWorkspace, eWorkspaceChangeP
 
     pWorkspace->m_events.activeChanged.emit();
 
-    g_pHyprRenderer->damageMonitor(m_self.lock());
+    Render::renderer()->damageMonitor(m_self.lock());
 
     Animation::Workspace::setFullscreenFadeAnimation(
         pWorkspace, Fullscreen::controller()->hasFullscreen(pWorkspace) ? Animation::Workspace::ANIMATION_TYPE_IN : Animation::Workspace::ANIMATION_TYPE_OUT);
@@ -1461,9 +1448,9 @@ void CMonitor::setSpecialWorkspace(const PHLWORKSPACE& pWorkspace, eWorkspaceCha
 
     setSpecialWorkspaceVisualState(!!pWorkspace);
 
-    g_pHyprRenderer->damageMonitor(m_self.lock());
+    Render::renderer()->damageMonitor(m_self.lock());
 
-    auto constraintGuard = g_pInputManager->pointerConstraints().suspend();
+    auto constraintGuard = Input::mgr()->pointerConstraints().suspend();
 
     if (!pWorkspace) {
         // remove special if exists
@@ -1484,7 +1471,7 @@ void CMonitor::setSpecialWorkspace(const PHLWORKSPACE& pWorkspace, eWorkspaceCha
         if (POLDSPECIAL)
             POLDSPECIAL->m_events.activeChanged.emit();
 
-        g_layoutManager->recalculateMonitor(m_self.lock(), Layout::CLayoutManager::RECALCULATE_MONITOR_REASON_TOGGLE_SPECIAL_WORKSPACE);
+        Layout::mgr()->recalculateMonitor(m_self.lock(), Layout::CLayoutManager::RECALCULATE_MONITOR_REASON_TOGGLE_SPECIAL_WORKSPACE);
 
         if (!((flag & WORKSPACE_CHANGE_NO_FOCUS) && Desktop::focusState()->monitor() != m_self) &&
             !(Desktop::focusState()->window() && (Desktop::focusState()->window()->m_state & WINDOW_STATE_PINNED) && Desktop::focusState()->window()->m_monitor == m_self)) {
@@ -1495,7 +1482,7 @@ void CMonitor::setSpecialWorkspace(const PHLWORKSPACE& pWorkspace, eWorkspaceCha
                         static_cast<Desktop::eFocusReason>(Desktop::FOCUS_REASON_TOGGLE_SPECIAL_WORKSPACE | Desktop::FOCUS_REASON_SWITCH_TO_WINDOW_HARD) :
                         Desktop::FOCUS_REASON_TOGGLE_SPECIAL_WORKSPACE);
             else
-                g_pInputManager->refocus();
+                Input::mgr()->refocus();
         }
 
         Animation::Workspace::setFullscreenFadeAnimation(
@@ -1522,8 +1509,8 @@ void CMonitor::setSpecialWorkspace(const PHLWORKSPACE& pWorkspace, eWorkspaceCha
     if (PMONITOR && PMONITOR->m_activeSpecialWorkspace == pWorkspace) {
         PMONITOR->setSpecialWorkspaceVisualState(false);
         PMONITOR->m_activeSpecialWorkspace.reset();
-        g_layoutManager->recalculateMonitor(PMONITOR, Layout::CLayoutManager::RECALCULATE_MONITOR_REASON_TOGGLE_SPECIAL_WORKSPACE);
-        g_pHyprRenderer->damageMonitor(PMONITOR);
+        Layout::mgr()->recalculateMonitor(PMONITOR, Layout::CLayoutManager::RECALCULATE_MONITOR_REASON_TOGGLE_SPECIAL_WORKSPACE);
+        Render::renderer()->damageMonitor(PMONITOR);
         if ((flag & WORKSPACE_CHANGE_NO_FOCUS) &&
             (Desktop::focusState()->monitor() == PMONITOR &&
              !(Desktop::focusState()->window() && (Desktop::focusState()->window()->m_state & WINDOW_STATE_PINNED) && Desktop::focusState()->window()->m_monitor == PMONITOR))) {
@@ -1531,7 +1518,7 @@ void CMonitor::setSpecialWorkspace(const PHLWORKSPACE& pWorkspace, eWorkspaceCha
             if (const auto PLAST = PMONITOR->m_activeWorkspace->getLastFocusedWindow(); PLAST)
                 Desktop::focusState()->fullWindowFocus(PLAST, Desktop::FOCUS_REASON_TOGGLE_SPECIAL_WORKSPACE);
             else
-                g_pInputManager->refocus();
+                Input::mgr()->refocus();
         }
         IPC::Socket2::sock()->postEvent({"activespecial", std::format(",{}", PMONITOR->m_name)});
         IPC::Socket2::sock()->postEvent({"activespecialv2", std::format(",,{}", PMONITOR->m_name)});
@@ -1596,7 +1583,7 @@ void CMonitor::setSpecialWorkspace(const PHLWORKSPACE& pWorkspace, eWorkspaceCha
         }
     }
 
-    g_layoutManager->recalculateMonitor(m_self.lock(), Layout::CLayoutManager::RECALCULATE_MONITOR_REASON_TOGGLE_SPECIAL_WORKSPACE);
+    Layout::mgr()->recalculateMonitor(m_self.lock(), Layout::CLayoutManager::RECALCULATE_MONITOR_REASON_TOGGLE_SPECIAL_WORKSPACE);
 
     if (!(flag & WORKSPACE_CHANGE_NO_FOCUS) ||
         (Desktop::focusState()->monitor() == m_self &&
@@ -1609,13 +1596,13 @@ void CMonitor::setSpecialWorkspace(const PHLWORKSPACE& pWorkspace, eWorkspaceCha
                     static_cast<Desktop::eFocusReason>(Desktop::FOCUS_REASON_TOGGLE_SPECIAL_WORKSPACE | Desktop::FOCUS_REASON_SWITCH_TO_WINDOW_HARD) :
                     Desktop::FOCUS_REASON_TOGGLE_SPECIAL_WORKSPACE);
         else
-            g_pInputManager->refocus();
+            Input::mgr()->refocus();
     }
 
     IPC::Socket2::sock()->postEvent({"activespecial", std::format("{},{}", pWorkspace->addressableName(), m_name)});
     IPC::Socket2::sock()->postEvent({"activespecialv2", std::format("{},{},{}", pWorkspace->addressableName(), pWorkspace->displayName(), m_name)});
 
-    g_pHyprRenderer->damageMonitor(m_self.lock());
+    Render::renderer()->damageMonitor(m_self.lock());
 
     Animation::Workspace::setFullscreenFadeAnimation(
         pWorkspace, Fullscreen::controller()->hasFullscreen(pWorkspace) ? Animation::Workspace::ANIMATION_TYPE_IN : Animation::Workspace::ANIMATION_TYPE_OUT);
@@ -1694,7 +1681,7 @@ void CMonitor::scheduleDone() {
 
     m_doneScheduled = true;
 
-    g_pEventLoopManager->doLater([M = m_self] {
+    EventLoop::mgr()->doLater([M = m_self] {
         if (!M) // if M is gone, we got destroyed, doesn't matter.
             return;
 
@@ -1752,7 +1739,7 @@ uint32_t CMonitor::isSolitaryBlocked(bool full) {
             return reasons;
     }
 
-    if (g_pSessionLockManager->isSessionLocked()) {
+    if (SessionLock::mgr()->isSessionLocked()) {
         reasons |= SC_LOCK;
         if (!full)
             return reasons;
@@ -1993,6 +1980,12 @@ uint16_t CMonitor::isDSBlocked(bool full) {
             return reasons;
     }
 
+    if (PCANDIDATE->m_ruleApplicator->noScreenShare().valueOrDefault() && Screenshare::mgr()->isOutputBeingCaptured(m_self.lock())) {
+        reasons |= DS_BLOCK_NO_SCREEN_SHARE;
+        if (!full)
+            return reasons;
+    }
+
     const auto PSURFACE = PCANDIDATE->getSolitaryResource();
     if (!PSURFACE || !PSURFACE->m_current.texture || !PSURFACE->m_current.buffer) {
         reasons |= DS_BLOCK_SURFACE;
@@ -2047,6 +2040,7 @@ bool CMonitor::attemptDirectScanout() {
         PSURFACE->presentFeedback(Time::steadyNow(), m_self.lock());
         PROTO::presentation->tagQueued(m_self.lock(), 0, m_tearingState.activelyTearing, m_vrrActive);
 
+        const bool CURSORUPDATED = m_scanoutNeedsCursorUpdate;
         if (m_scanoutNeedsCursorUpdate) {
             if (!m_output->test()) {
                 LOG(Log::TRACE, "attemptDirectScanout: failed basic test on cursor update");
@@ -2066,13 +2060,18 @@ bool CMonitor::attemptDirectScanout() {
         if (PSURFACE->m_fifo && !m_tearingState.activelyTearing && *PSAMEFIFO)
             PSURFACE->m_stateQueue.unlockFirst(LOCK_REASON_FIFO);
 
+        // unchanged buffer, only serve captures if the cursor moved or it's their first frame
+        if (Screenshare::mgr())
+            Screenshare::mgr()->onOutputCommit(m_self.lock(), false, CURSORUPDATED);
+
         return true;
     }
 
     const auto params = PSURFACE->m_current.buffer->dmabuf();
 
     LOG(Log::TRACE, "attemptDirectScanout: surface {:x} passed, will attempt, buffer {} fmt: {} -> {} (mod {})", rc<uintptr_t>(PSURFACE.get()),
-        rc<uintptr_t>(PSURFACE->m_current.buffer.m_buffer.get()), m_drmFormat, params.format, params.modifier);
+        rc<uintptr_t>(PSURFACE->m_current.buffer.m_buffer.get()), NFormatUtils::drmFormatToString(m_drmFormat), NFormatUtils::drmFormatToString(params.format),
+        NFormatUtils::drmModifierName(params.modifier));
 
     // FIXME: make sure the buffer actually follows the available scanout dmabuf formats
     // and comes from the appropriate device. This may implode on multi-gpu!!
@@ -2123,8 +2122,8 @@ bool CMonitor::attemptDirectScanout() {
     m_output->state->addDamage(scanoutDamage);
 
     // multigpu needs a fence to trigger fence syncing blits and also committing with the recreated dgpu fence
-    if (g_pHyprRenderer->explicitSyncSupported() && isMultiGPU()) {
-        auto sync = g_pHyprRenderer->createSyncFDManager();
+    if (Render::renderer()->explicitSyncSupported() && isMultiGPU()) {
+        auto sync = Render::renderer()->createSyncFDManager();
 
         if (sync && sync->isValid()) {
             m_inFence = sync->takeFd();
@@ -2200,12 +2199,12 @@ bool CMonitor::canAttemptDirectScanoutFast() const {
 }
 
 bool CMonitor::isMultiGPU() {
-    if (!m_output || !g_pCompositor)
+    if (!m_output || !Core::compositor())
         return false;
 
     const auto PREFERREDALLOCATOR = m_output->getBackend()->preferredAllocator();
     const int  allocatorFD        = PREFERREDALLOCATOR ? PREFERREDALLOCATOR->drmFD() : -1;
-    const int  compositorFD       = g_pCompositor->m_drm.fd;
+    const int  compositorFD       = Core::compositor()->m_drm.fd;
 
     if (allocatorFD < 0 || compositorFD < 0) {
         m_cachedAllocatorDRMDev.reset();
@@ -2249,7 +2248,7 @@ bool CMonitor::shouldUseSoftwareCursors() {
     switch (*PNOHW) {
         case 0: return false;
         case 1: return true;
-        case 2: return g_pHyprRenderer->isNvidia() && (g_pHyprRenderer->isMgpu() || State::monitorLayoutController()->isVRRActiveOnAnyMonitor());
+        case 2: return Render::renderer()->isNvidia() && (Render::renderer()->isMgpu() || State::monitorLayoutController()->isVRRActiveOnAnyMonitor());
         default: break;
     }
 
@@ -2298,9 +2297,9 @@ void CMonitor::commitDPMSState(bool state) {
         // retry in 2 frames. This could happen when the DRM backend rejects our commit
         // because disable + enable were sent almost instantly
 
-        m_dpmsRetryTimer = makeShared<CEventLoopTimer>(
-            std::chrono::milliseconds(2000 / sc<int>(m_refreshRate)),
-            [this, self = m_self](SP<CEventLoopTimer> s, void* d) {
+        m_dpmsRetryTimer = makeShared<EventLoop::CEventLoopTimer>(
+            std::chrono::milliseconds(2000 / std::max(1, sc<int>(m_refreshRate))),
+            [this, self = m_self](SP<EventLoop::CEventLoopTimer> s, void* d) {
                 if (!self)
                     return;
 
@@ -2315,13 +2314,13 @@ void CMonitor::commitDPMSState(bool state) {
                 m_dpmsRetryTimer.reset();
             },
             nullptr);
-        g_pEventLoopManager->addTimer(m_dpmsRetryTimer);
+        EventLoop::mgr()->addTimer(m_dpmsRetryTimer);
 
         return;
     }
 
     if (state)
-        g_pHyprRenderer->damageMonitor(m_self.lock());
+        Render::renderer()->damageMonitor(m_self.lock());
 }
 
 void CMonitor::debugLastPresentation(const std::string& message) {
@@ -2330,7 +2329,7 @@ void CMonitor::debugLastPresentation(const std::string& message) {
 }
 
 void CMonitor::onCursorMovedOnMonitor() {
-    if (!m_tearingState.activelyTearing || !m_solitaryClient || !g_pHyprRenderer->shouldRenderCursor())
+    if (!m_tearingState.activelyTearing || !m_solitaryClient || !Render::renderer()->shouldRenderCursor())
         return;
 
     // submit a frame immediately. This will only update the cursor pos.
@@ -2409,7 +2408,7 @@ std::optional<NColorManagement::PImageDescription> CMonitor::getFSImageDescripti
         return {};
 
     const auto SURF = ROOT_SURF->findWithCM();
-    return SURF ? NColorManagement::CImageDescription::from(SURF->m_colorManagement->imageDescription()) : getDefaultImageDescription();
+    return SURF ? SURF->m_colorManagement->imageDescriptionPtr() : getDefaultImageDescription();
 }
 
 // the HDR description auto HDR would switch to, offered to the fullscreen surface so it can trigger the switch
@@ -2481,7 +2480,8 @@ NColorManagement::PImageDescription CMonitor::getHDRImageDescription(NCMType::eC
 uint32_t CMonitor::getPreferredReadFormat() {
     static const auto PFORCE8BIT = CConfigValue<Config::BOOL>("misc:screencopy_force_8b");
 
-    auto              monFmt = m_output->state->state().drmFormat;
+    // captures are rendered, not copied from the scanned out client buffer, so read in the monitor's own format
+    auto monFmt = m_directScanoutIsActive && m_prevDrmFormat != DRM_FORMAT_INVALID ? m_prevDrmFormat : m_output->state->state().drmFormat;
 
     if (*PFORCE8BIT)
         if (monFmt == DRM_FORMAT_BGRA1010102 || monFmt == DRM_FORMAT_ARGB2101010 || monFmt == DRM_FORMAT_XRGB2101010 || monFmt == DRM_FORMAT_BGRX1010102 ||
@@ -2529,12 +2529,18 @@ bool CMonitor::canNoShaderCM(bool forDSmode) {
 
     LOG(Log::TRACE, "CM: can no shder compares src={} to output={}", SRC_DESC_VALUE, m_imageDescription->value());
 
+    const auto& DST_VALUE  = DST_DESC->value();
+    const bool  IS_SDR     = SRC_DESC_VALUE.transferFunction == CM_TRANSFER_FUNCTION_SRGB || SRC_DESC_VALUE.transferFunction == CM_TRANSFER_FUNCTION_GAMMA22;
+    const bool  SAME_RANGE = IS_SDR ? luminanceNear(mapBlackAndRefWhite(SRC_DESC_VALUE.getTFMinLuminance(), SRC_DESC_VALUE.getTFMaxLuminance(), SRC_DESC_VALUE.getTFRefLuminance(),
+                                                                        DST_VALUE.getTFMinLuminance(), DST_VALUE.luminances.reference),
+                                                    DST_VALUE.getTFMaxLuminance()) :
+                                      SRC_DESC_VALUE.getTFMinLuminance() == DST_VALUE.getTFMinLuminance() && SRC_DESC_VALUE.getTFMaxLuminance() == DST_VALUE.getTFMaxLuminance();
+
     // only primaries differ
     return (
         isCompatibleTF(SRC_DESC_VALUE.transferFunction, DST_DESC->value().transferFunction) //
         && SRC_DESC_VALUE.transferFunctionPower == DST_DESC->value().transferFunctionPower  //
-        && SRC_DESC_VALUE.getTFMinLuminance() == DST_DESC->value().getTFMinLuminance()      //
-        && SRC_DESC_VALUE.getTFMaxLuminance() == DST_DESC->value().getTFMaxLuminance()      //
+        && SAME_RANGE                                                                       //
         && (!inHDR() || SRC_DESC_VALUE.luminances == DST_DESC->value().luminances)
         // not used by shaders atm
         // && SRC_DESC_VALUE.masteringLuminances == m_imageDescription->value().masteringLuminances && SRC_DESC_VALUE.maxCLL == m_imageDescription->value().maxCLL && SRC_DESC_VALUE.maxFALL == m_imageDescription->value().maxFALL
@@ -2743,7 +2749,7 @@ bool CMonitor::useFP16() {
     };
 
     // Auto: use FP16 if the monitor is not sRGB or is 10 bit
-    return g_pHyprRenderer->fp16Supported() && (*PFP16 == 1 || (*PFP16 == 2 && (!isSRGB() || m_enabled10bit)));
+    return Render::renderer()->fp16Supported() && (*PFP16 == 1 || (*PFP16 == 2 && (!isSRGB() || m_enabled10bit)));
 }
 
 PImageDescription CMonitor::workBufferImageDescription() {
@@ -2798,7 +2804,7 @@ bool CMonitor::trySetFormat(std::span<const uint32_t> formats) {
         m_prevDrmFormat = m_drmFormat;
         m_drmFormat     = fmt;
 
-        const auto fmtName = drmFormatToString(fmt);
+        const auto fmtName = NFormatUtils::drmFormatToString(fmt);
         if (!m_state.test()) {
             LOG(Log::ERR, "output {} failed basic test on format {}", m_name, fmtName);
         } else {

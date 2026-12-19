@@ -2,7 +2,7 @@
 #include "helpers/Format.hpp"
 #include "protocols/types/Buffer.hpp"
 #include "protocols/PresentationTime.hpp"
-#include "managers/eventLoop/EventLoopManager.hpp"
+#include "eventLoop/EventLoopManager.hpp"
 #include "render/Renderer.hpp"
 #include "render/Texture.hpp"
 
@@ -64,7 +64,7 @@ void SSurfaceState::updateSynchronousTexture(SP<Render::ITexture> lastTexture) {
             texture = lastTexture;
             texture->update(drmFmt, dataPtr, stride, accumulateBufferDamage());
         } else
-            texture = g_pHyprRenderer->createTexture(drmFmt, dataPtr, stride, bufferSize);
+            texture = Render::renderer()->createTexture(drmFmt, dataPtr, stride, bufferSize);
     }
     buffer->endDataPtr();
 }
@@ -114,8 +114,8 @@ bool SSurfaceState::fenceSignaled() const {
 }
 
 void SSurfaceState::cancelFenceWaiter() {
-    if (acquireWaiter && g_pEventLoopManager)
-        g_pEventLoopManager->removeReadableWaiter(acquireWaiter);
+    if (acquireWaiter && EventLoop::mgr())
+        EventLoop::mgr()->removeReadableWaiter(acquireWaiter);
     acquireWaiter.reset();
 }
 
@@ -159,6 +159,9 @@ void SSurfaceState::mergeFrom(SSurfaceState& ref) {
 
     if (ref.updated.bits.colorRepresentation)
         colorRepresentation = ref.colorRepresentation;
+
+    if (ref.updated.bits.colorManagement)
+        imageDescriptionId = ref.imageDescriptionId;
 
     if (ref.updated.bits.acquire)
         acquire = ref.acquire;
@@ -231,6 +234,9 @@ void SSurfaceState::updateFrom(SSurfaceState& ref) {
 
     if (ref.updated.bits.colorRepresentation)
         colorRepresentation = ref.colorRepresentation;
+
+    if (ref.updated.bits.colorManagement)
+        imageDescriptionId = ref.imageDescriptionId;
 
     if (ref.updated.bits.acquire)
         acquire = ref.acquire;
