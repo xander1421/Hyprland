@@ -81,6 +81,7 @@ using namespace Hyprutils::String;
 #include "../../layout/algorithm/Algorithm.hpp"
 #include "../../layout/algorithm/TiledAlgorithm.hpp"
 #include "../../layout/supplementary/WorkspaceAlgoMatcher.hpp"
+#include "../../desktop/view/window/Window.hpp"
 
 using namespace Render::GL;
 using namespace IPC::Socket1;
@@ -2174,7 +2175,7 @@ void IPC::Socket1::refreshState() {
     Input::mgr()->setTouchDeviceConfigs();
     Input::mgr()->setTabletConfigs();
 
-    Render::renderer()->m_reloadScreenShader = true;
+    Render::renderer()->requestScreenShaderReload();
 
     for (const auto& monitor : State::monitorState()->monitors()) {
         if (monitor)

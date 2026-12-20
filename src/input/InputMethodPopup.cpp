@@ -1,6 +1,5 @@
 #include "InputMethodPopup.hpp"
 #include "InputManager.hpp"
-#include "../Compositor.hpp"
 #include "../protocols/FractionalScale.hpp"
 #include "../protocols/InputMethodV2.hpp"
 #include "../protocols/core/Compositor.hpp"
@@ -173,6 +172,6 @@ bool CInputPopup::shouldBeRendered() {
     if (!OWNER)
         return false;
 
-    const auto KB_FOCUS = Seat::mgr()->m_state.keyboardFocus;
+    const auto KB_FOCUS = Seat::mgr()->state().keyboardFocus;
     return KB_FOCUS && KB_FOCUS == OWNER->resource();
 }
