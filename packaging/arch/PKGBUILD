@@ -1,0 +1,122 @@
+# Maintainer: xander1421 <36821963+xander1421@users.noreply.github.com>
+
+pkgname=hyprland-ai-fork-git
+pkgver=0.57.0.r0.g0000000
+pkgrel=1
+pkgdesc="AI-friendly fork of Hyprland — dynamic tiling Wayland compositor synced with upstream"
+arch=('x86_64' 'aarch64')
+url="https://github.com/xander1421/Hyprland"
+license=('BSD-3-Clause')
+provides=("hyprland=${pkgver%%.r*}" 'wayland-compositor')
+conflicts=('hyprland')
+depends=(
+    'aquamarine'
+    'cairo'
+    'glib2'
+    'glslang'
+    'hyprcursor'
+    'hyprgraphics'
+    'hyprland-guiutils'
+    'hyprlang'
+    'hyprtoolkit'
+    'hyprutils'
+    'hyprwire'
+    'lcms2'
+    'libcanberra'
+    'libdrm'
+    'libei'
+    'libglvnd'
+    'libinput'
+    'libx11'
+    'libxcb'
+    'libxcomposite'
+    'libxcursor'
+    'libxfixes'
+    'libxkbcommon'
+    'libxrender'
+    'lua'
+    'mesa'
+    'muparser'
+    'pango'
+    'pixman'
+    're2'
+    'sdbus-cpp'
+    'tomlplusplus'
+    'util-linux-libs'
+    'wayland'
+    'wayland-protocols'
+    'xcb-proto'
+    'xcb-util'
+    'xcb-util-errors'
+    'xcb-util-image'
+    'xcb-util-keysyms'
+    'xcb-util-renderutil'
+    'xcb-util-wm'
+    'xorg-xwayland'
+)
+makedepends=(
+    'cmake'
+    'git'
+    'hyprland-protocols'
+    'hyprwayland-scanner'
+    'ninja'
+    'pkgconf'
+)
+optdepends=(
+    'cmake: to build and install plugins using hyprpm'
+    'cpio: to build and install plugins using hyprpm'
+    'meson: to build and install plugins using hyprpm'
+)
+source=(
+    "Hyprland::git+https://github.com/xander1421/Hyprland.git"
+    "hyprtoolkit-lua::git+https://github.com/hyprwm/hyprtoolkit-lua.git"
+    "glaze::git+https://github.com/stephenberry/glaze.git#tag=v7.2.0"
+    "udis86::git+https://github.com/canihavesomecoffee/udis86.git"
+    "tracy::git+https://github.com/wolfpld/tracy.git"
+)
+b2sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+pkgver() {
+    cd "$srcdir/Hyprland"
+    local basever
+    basever=$(tr -d '[:space:]' < VERSION)
+    printf "%s.r%s.g%s" "$basever" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+prepare() {
+    cd "$srcdir/Hyprland"
+    git submodule init
+    git config submodule.subprojects/udis86.url "$srcdir/udis86"
+    git config submodule.subprojects/tracy.url "$srcdir/tracy"
+    git -c protocol.file.allow=always submodule update
+}
+
+build() {
+    local staging="$srcdir/deps-prefix"
+
+    # hyprtoolkit-lua is not yet packaged in Arch repos; stage it for CMake
+    # and ship it inside this package under /usr so runtime linking works cleanly.
+    cmake -S "$srcdir/hyprtoolkit-lua" -B "$srcdir/build-hyprtoolkit-lua" -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr
+    cmake --build "$srcdir/build-hyprtoolkit-lua"
+    DESTDIR="$staging" cmake --install "$srcdir/build-hyprtoolkit-lua"
+
+    # Point pkg-config at the staged prefix while keeping /usr as final runtime prefix.
+    export PKG_CONFIG_PATH="$staging/usr/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+    export PKG_CONFIG_SYSROOT_DIR=""
+    sed -i "s|^prefix=.*|prefix=$staging/usr|" "$staging/usr/lib/pkgconfig/hyprtoolkit-lua.pc"
+
+    cmake -S "$srcdir/Hyprland" -B "$srcdir/build-hyprland" -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DBUILD_TESTING=OFF \
+        -DFETCHCONTENT_SOURCE_DIR_GLAZE="$srcdir/glaze"
+    cmake --build "$srcdir/build-hyprland"
+}
+
+package() {
+    DESTDIR="$pkgdir" cmake --install "$srcdir/build-hyprtoolkit-lua"
+    DESTDIR="$pkgdir" cmake --install "$srcdir/build-hyprland"
+    install -Dm644 "$srcdir/Hyprland/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
