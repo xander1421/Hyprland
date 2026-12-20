@@ -43,9 +43,9 @@ This fork tracks `hyprwm/Hyprland` `main` while removing contributor gatekeeping
 | Area | Change in `xander1421/Hyprland` | Reference |
 |---|---|---|
 | **Contribution policy** | Removed upstream vouching bots, anti-AI clauses, `CODEOWNERS` gates, and human-only attestation checkboxes. Human and AI contributions are equally welcome. | `0976d180`, `4310f246`, [CONTRIBUTING.md](CONTRIBUTING.md), [AGENTS.md](AGENTS.md) |
-| **VRR soft reload** | `CMonitorRule::compare()` now compares `m_vrr`, and `CMonitorRuleManager::ensureMonitorStatus()` applies VRR + schedules a frame on soft reload (with `MonitorRule.vrrChangeIsASoftMismatch` gtest). | PR #1 (`35775b4d`) |
-| **XWayland fullscreen crash guard** | `CSpace::recalculate()` skips layout recalculation when a workspace has lost its monitor instead of running algorithms on a null monitor. | PR #3 (`833185f2`) |
-| **Reproducible local build/install** | Self-contained `scripts/build-fork.sh` bootstraps missing `hyprtoolkit-lua` / `hyprland-protocols` into `build/.deps/prefix`, builds Release + tests, verifies config, and supports safe `/usr/local` install with a distro fallback session. | [scripts/build-fork.sh](scripts/build-fork.sh) |
+| **VRR soft reload & null-window guard** | `CMonitorRule::compare()` compares `m_vrr`, `CMonitorRuleManager::ensureMonitorStatus()` applies VRR + schedules a frame on soft reload (tested by `MonitorRule.vrrChangeIsASoftMismatch`), and `ensureVRR()` guards against null fullscreen window / rule applicator dereferences in modes 1–3. | PR #1 (`35775b4d`), PR #5 |
+| **XWayland fullscreen crash guard** | `CSpace::recalculate()` skips layout recalculation when a workspace has lost its monitor instead of running algorithms on a null monitor (locked down by `Space` gtest suite). | PR #3 (`833185f2`), [tests/layout/Space.cpp](tests/layout/Space.cpp) |
+| **Reproducible build & Arch package** | Self-contained `scripts/build-fork.sh` (bootstraps missing deps, runs gtests + `--verify-config`, safe `/usr/local` install with distro fallback) plus `packaging/arch/PKGBUILD` for `makepkg -si`. | [scripts/build-fork.sh](scripts/build-fork.sh), [packaging/arch/PKGBUILD](packaging/arch/PKGBUILD) |
 
 # How We Run This Fork
 
@@ -70,6 +70,12 @@ Install into `/usr/local` (leaves your distro `/usr/bin/Hyprland` untouched, ins
 
 ```bash
 ./scripts/build-fork.sh --install
+```
+
+Or build and install as an Arch / CachyOS package via `makepkg` (replaces distro `hyprland` cleanly through `pacman` and bundles `hyprtoolkit-lua`):
+
+```bash
+cd packaging/arch && makepkg -si
 ```
 
 After logging back in, verify you are running this fork:
