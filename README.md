@@ -5,10 +5,11 @@
 <br>
 
 [![Badge Workflow]][Workflow]
-[![Badge License]][License] 
-![Badge Language] 
-[![Badge Pull Requests]][Pull Requests] 
-[![Badge Issues]][Issues] 
+[![Badge License]][License]
+![Badge Language]
+[![Badge Pull Requests]][Pull Requests]
+[![Badge Issues]][Issues]
+[![Badge Discussions]][Discussions]
 ![Badge Hi Mom]<br>
 
 <br>
@@ -20,12 +21,12 @@ easy IPC, much more QoL stuff than other compositors and more...
 <br>
 <br>
 
-> **AI-Friendly Fork (`xander1421/Hyprland`):** All pull requests, bug reports, issues, and discussions are welcome — human-written, AI-assisted, or AI-driven. There are no vouching gates or contributor restrictions; contributions are evaluated strictly on working code, tests, and making this a better product.
+> **AI-Friendly Fork (`xander1421/Hyprland`):** An open, upstream-tracking fork of `hyprwm/Hyprland` where **every contribution is judged strictly on working code, tests, and real-world impact** — never on whether a human, AI assistant, or autonomous agent wrote it. Zero vouching gates, zero human-only attestations, fast maintainer turnaround, and a strict engineering quality bar.
 
 ---
 
 **[<kbd> <br> Install <br> </kbd>][Install]** 
-**[<kbd> <br> Quick Start <br> </kbd>][Quick Start]** 
+**[<kbd> <br> What's Different <br> </kbd>][Differences]** 
 **[<kbd> <br> Configure <br> </kbd>][Configure]** 
 **[<kbd> <br> Contribute <br> </kbd>][Contribute]**
 
@@ -34,6 +35,50 @@ easy IPC, much more QoL stuff than other compositors and more...
 <br>
 
 </div>
+
+# What's Different From Upstream
+
+This fork tracks `hyprwm/Hyprland` `main` while removing contributor gatekeeping and shipping targeted real-world fixes:
+
+| Area | Change in `xander1421/Hyprland` | Reference |
+|---|---|---|
+| **Contribution policy** | Removed upstream vouching bots, anti-AI clauses, `CODEOWNERS` gates, and human-only attestation checkboxes. Human and AI contributions are equally welcome. | `0976d180`, `4310f246`, [CONTRIBUTING.md](CONTRIBUTING.md), [AGENTS.md](AGENTS.md) |
+| **VRR soft reload** | `CMonitorRule::compare()` now compares `m_vrr`, and `CMonitorRuleManager::ensureMonitorStatus()` applies VRR + schedules a frame on soft reload (with `MonitorRule.vrrChangeIsASoftMismatch` gtest). | PR #1 (`35775b4d`) |
+| **XWayland fullscreen crash guard** | `CSpace::recalculate()` skips layout recalculation when a workspace has lost its monitor instead of running algorithms on a null monitor. | PR #3 (`833185f2`) |
+| **Reproducible local build/install** | Self-contained `scripts/build-fork.sh` bootstraps missing `hyprtoolkit-lua` / `hyprland-protocols` into `build/.deps/prefix`, builds Release + tests, verifies config, and supports safe `/usr/local` install with a distro fallback session. | [scripts/build-fork.sh](scripts/build-fork.sh) |
+
+# How We Run This Fork
+
+**AI-friendly does not mean AI-slop.** We keep the door wide open on *who* contributes and hold the bar high on *what* merges:
+
+- **No tribal gates:** Open an issue, discussion, or PR immediately — no vouching, no ban threats for using AI tools.
+- **Evidence-only engineering:** PRs must compile cleanly, follow [AGENTS.md](AGENTS.md) C++26 style + `.clang-format`, include tests where testable, and report only verified build/test/hardware results.
+- **Stay close to upstream:** Upstream `hyprwm/Hyprland` `main` is merged regularly via [sync-upstream.yml](.github/workflows/sync-upstream.yml) (preserving fork fixes and gatekeeper removals).
+- **Focus areas:** NVIDIA / DRM / VRR / HDR stability, XWayland & fullscreen edge cases, frame pacing / latency, Lua config ergonomics, and test coverage.
+
+# Install This Fork
+
+Build, run unit tests (`hyprland_gtests` + `hyprpm_gtests`), and verify your config without touching system files:
+
+```bash
+git clone --recurse-submodules https://github.com/xander1421/Hyprland.git
+cd Hyprland
+./scripts/build-fork.sh
+```
+
+Install into `/usr/local` (leaves your distro `/usr/bin/Hyprland` untouched, installs `libhyprtoolkit-lua` + `/etc/ld.so.conf.d/local-hyprland.conf` if bootstrapped, and adds a **Hyprland (distro fallback)** SDDM session):
+
+```bash
+./scripts/build-fork.sh --install
+```
+
+After logging back in, verify you are running this fork:
+
+```bash
+hyprctl version
+```
+
+For general Hyprland configuration and dependency lists, see the [Hyprland Wiki][Configure].
 
 # Features
 
@@ -92,15 +137,17 @@ easy IPC, much more QoL stuff than other compositors and more...
 
 # Contributing
 
-This is an open, **AI-friendly fork** of `hyprwm/Hyprland`. **All PRs are welcome** — we do not discriminate against people or tools (human, AI-assisted, or autonomous) trying to help fix bugs, add tests, or improve the product.
+All PRs, bug reports, issues, and discussions are welcome — human-written, AI-assisted, or AI-driven.
 
-- No vouching or human-only attestation is required to open issues, discussions, or pull requests.
-- See [AGENTS.md](AGENTS.md) for code style, conventions, and verification expectations.
-- Upstream updates from `hyprwm/Hyprland` are synced via [sync-upstream.yml](.github/workflows/sync-upstream.yml).
+- Read [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow, priority areas, and review checklist.
+- Read [AGENTS.md](AGENTS.md) for C++ style rules, pointer/type conventions, and testing expectations.
+- Join [Discussions][Discussions] for roadmap ideas, bug triage, or upstream sync proposals.
 
 # Special Thanks
 
 <br>
+
+**[hyprwm/Hyprland]** - *Upstream project and core architecture*
 
 **[wlroots]** - *For powering Hyprland in the past*
 
@@ -118,16 +165,15 @@ This is an open, **AI-friendly fork** of `hyprwm/Hyprland`. **All PRs are welcom
 <!----------------------------------------------------------------------------->
 
 [Configure]: https://wiki.hypr.land/configuring/
-[Stars]: https://starchart.cc/hyprwm/Hyprland
-[Hypr]: https://github.com/hyprwm/Hypr
+[hyprwm/Hyprland]: https://github.com/hyprwm/Hyprland
 
 [Pull Requests]: https://github.com/xander1421/Hyprland/pulls
 [Issues]: https://github.com/xander1421/Hyprland/issues
-[Todo]: https://github.com/hyprwm/Hyprland/projects?type=beta
+[Discussions]: https://github.com/xander1421/Hyprland/discussions
 
-[Contribute]: #contributing
-[Install]: https://wiki.hypr.land/getting-started/installation/
-[Quick Start]: https://wiki.hypr.land/getting-started/master-tutorial/
+[Contribute]: CONTRIBUTING.md
+[Install]: #install-this-fork
+[Differences]: #whats-different-from-upstream
 [Workflow]: https://github.com/xander1421/Hyprland/actions/workflows/ci.yaml
 [License]: LICENSE
 
@@ -154,7 +200,7 @@ This is an open, **AI-friendly fork** of `hyprwm/Hyprland`. **All PRs are welcom
 
 [Badge Issues]: https://img.shields.io/github/issues/xander1421/Hyprland
 [Badge Pull Requests]: https://img.shields.io/github/issues-pr/xander1421/Hyprland
+[Badge Discussions]: https://img.shields.io/github/discussions/xander1421/Hyprland
 [Badge Language]: https://img.shields.io/github/languages/top/xander1421/Hyprland
 [Badge License]: https://img.shields.io/github/license/xander1421/Hyprland
-[Badge Lines]: https://img.shields.io/tokei/lines/github/hyprwm/Hyprland
 [Badge Hi Mom]: https://img.shields.io/badge/Hi-mom!-ff69b4
