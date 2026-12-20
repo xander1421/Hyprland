@@ -43,6 +43,7 @@ perf.data
 flame.svg
 
 PKGBUILD
+!packaging/arch/PKGBUILD
 
 src/version.h
 hyprpm/Makefile

@@ -224,8 +224,11 @@ void CMonitorRuleManager::ensureVRR(PHLMONITOR pMonitor) {
 
         if (USEVRR == 1) {
             bool wantVRR = true;
-            if (PWORKSPACE && Fullscreen::controller()->getFullscreenModes(PWORKSPACE).internal == Fullscreen::FSMODE_FULLSCREEN)
-                wantVRR = !Fullscreen::controller()->getFullscreenWindow(PWORKSPACE)->m_ruleApplicator->noVRR().valueOrDefault();
+            if (PWORKSPACE && Fullscreen::controller()->getFullscreenModes(PWORKSPACE).internal == Fullscreen::FSMODE_FULLSCREEN) {
+                const auto FS_WINDOW = Fullscreen::controller()->getFullscreenWindow(PWORKSPACE);
+                if (FS_WINDOW && FS_WINDOW->m_ruleApplicator)
+                    wantVRR = !FS_WINDOW->m_ruleApplicator->noVRR().valueOrDefault();
+            }
 
             if (wantVRR) {
                 if (!m->m_vrrActive) {
@@ -254,12 +257,13 @@ void CMonitorRuleManager::ensureVRR(PHLMONITOR pMonitor) {
             return;
         } else if (USEVRR == 2 || USEVRR == 3) {
 
-            bool wantVRR = Fullscreen::controller()->getFullscreenModes(PWORKSPACE).internal == Fullscreen::FSMODE_FULLSCREEN;
-            if (wantVRR && Fullscreen::controller()->getFullscreenWindow(PWORKSPACE)->m_ruleApplicator->noVRR().valueOrDefault())
-                wantVRR = false;
+            const auto FS_WINDOW = PWORKSPACE && Fullscreen::controller()->getFullscreenModes(PWORKSPACE).internal == Fullscreen::FSMODE_FULLSCREEN ?
+                Fullscreen::controller()->getFullscreenWindow(PWORKSPACE) :
+                nullptr;
+            bool       wantVRR   = FS_WINDOW && (!FS_WINDOW->m_ruleApplicator || !FS_WINDOW->m_ruleApplicator->noVRR().valueOrDefault());
 
             if (wantVRR && USEVRR == 3) {
-                const auto contentType = Fullscreen::controller()->getFullscreenWindow(PWORKSPACE)->getContentType();
+                const auto contentType = FS_WINDOW->getContentType();
                 wantVRR                = contentType == NContentType::CONTENT_TYPE_GAME || contentType == NContentType::CONTENT_TYPE_VIDEO;
             }
 
