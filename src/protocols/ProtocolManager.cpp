@@ -64,6 +64,7 @@
 #include "ColorManagement.hpp"
 #include "ContentType.hpp"
 #include "XDGTag.hpp"
+#include "XDGSessionManagement.hpp"
 #include "XDGBell.hpp"
 #include "Hotkey.hpp"
 #include "XXHotkey.hpp"
@@ -223,6 +224,7 @@ CProtocolManager::CProtocolManager() {
     PROTO::hyprlandSurface     = makeUnique<CHyprlandSurfaceProtocol>(&hyprland_surface_manager_v1_interface, 2, "HyprlandSurface");
     PROTO::contentType         = makeUnique<CContentTypeProtocol>(&wp_content_type_manager_v1_interface, 1, "ContentType");
     PROTO::xdgTag              = makeUnique<CXDGToplevelTagProtocol>(&xdg_toplevel_tag_manager_v1_interface, 1, "XDGTag");
+    PROTO::xdgSession          = makeUnique<CXDGSessionManagementProtocol>(&xdg_session_manager_v1_interface, 1, "XDGSessionManagement");
     PROTO::xdgBell             = makeUnique<CXDGSystemBellProtocol>(&xdg_system_bell_v1_interface, 1, "XDGBell");
     PROTO::hotkey              = makeUnique<CHotkeyProtocol>(&vicinae_hotkey_manager_v1_interface, 1, "Hotkey");
     PROTO::xxHotkey            = makeUnique<CXXHotkeyProtocol>(&xx_hotkey_manager_v1_interface, 1, "XXHotkey");
@@ -340,6 +342,7 @@ CProtocolManager::~CProtocolManager() {
     PROTO::contentType.reset();
     PROTO::colorManagement.reset();
     PROTO::xdgTag.reset();
+    PROTO::xdgSession.reset();
     PROTO::xdgBell.reset();
     PROTO::hotkey.reset();
     PROTO::xxHotkey.reset();
