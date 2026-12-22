@@ -7,6 +7,7 @@
 #include "../../types/OverridableVar.hpp"
 #include "../../../event/EventBus.hpp"
 #include "../../../helpers/MiscFunctions.hpp"
+#include "../../../protocols/XDGSessionManagement.hpp"
 #include "desktop/rule/windowRule/WindowRuleEffectContainer.hpp"
 
 #include <string>
@@ -601,6 +602,10 @@ bool CWindowRuleApplicator::readStaticRules(bool preRead) {
         if (!preRead)
             ruleEngine()->unregisterRule(wr);
     }
+
+    if (PROTO::xdgSession)
+        PROTO::xdgSession->applyRestore(m_window.lock());
+
     return (propsToRecheck != RULE_PROP_NONE);
 }
 
@@ -623,6 +628,9 @@ void CWindowRuleApplicator::recheckStaticRules() {
     for (const auto& wr : m_execRules) {
         applyStaticRule(wr);
     }
+
+    if (PROTO::xdgSession)
+        PROTO::xdgSession->applyRestore(m_window.lock());
 }
 
 void CWindowRuleApplicator::propertiesChanged(std::underlying_type_t<eRuleProperty> props) {
