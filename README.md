@@ -72,6 +72,15 @@ Install into `/usr/local` (leaves your distro `/usr/bin/Hyprland` untouched, ins
 ./scripts/build-fork.sh --install
 ```
 
+Or install the whole fork stack (xander1421/aquamarine, pinned hyprtoolkit/hyprtoolkit-lua, this Hyprland) isolated in `/opt/hyprland-fork`. Binaries find their libraries via RUNPATH, no `ld.so.conf` change, so distro Hyprland and its `/usr/lib` libraries stay untouched. It adds **Hyprland fork** and **Hyprland fork (uwsm-managed)** SDDM sessions:
+
+```bash
+./scripts/build-opt.sh
+sudo ./scripts/install-opt.sh
+```
+
+Use this path when the fork aquamarine differs from the distro one: both ship `libaquamarine.so.15` with different headers, so they must not share the loader cache.
+
 Or build and install as an Arch / CachyOS package via `makepkg` (replaces distro `hyprland` cleanly through `pacman` and bundles `hyprtoolkit-lua`):
 
 ```bash
