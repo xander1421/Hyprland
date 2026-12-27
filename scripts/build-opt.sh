@@ -19,9 +19,9 @@ SRC="${SRC:-$ROOT_DIR/build/.deps/src}"
 BUILD_DIR="${BUILD_DIR:-$ROOT_DIR/build-opt}"
 JOBS="${JOBS:-$(nproc)}"
 
-# name|repo|ref  (ref: branch or commit; hyprtoolkit must include ee5b06bd)
+# name|repo|ref  (ref: pinned commit; hyprtoolkit must include ee5b06bd)
 DEPS=(
-    "aquamarine|https://github.com/xander1421/aquamarine.git|main"
+    "aquamarine|https://github.com/xander1421/aquamarine.git|761f0546"
     "hyprland-protocols|https://github.com/hyprwm/hyprland-protocols.git|825b713"
     "hyprtoolkit|https://github.com/hyprwm/hyprtoolkit.git|b5cd0442"
     "hyprtoolkit-lua|https://github.com/hyprwm/hyprtoolkit-lua.git|9ecd1bc"
@@ -48,7 +48,15 @@ for dep in "${DEPS[@]}"; do
     echo "[deps] $name @ $ref"
     [[ -d "$SRC/$name/.git" ]] || git clone -q "$repo" "$SRC/$name"
     git -C "$SRC/$name" remote set-url origin "$repo"
-    git -C "$SRC/$name" fetch -q origin
+    if [[ "$(git -C "$SRC/$name" rev-parse --is-shallow-repository 2>/dev/null)" == "true" ]]; then
+        git -C "$SRC/$name" fetch -q --unshallow origin || git -C "$SRC/$name" fetch -q origin "$ref"
+    else
+        git -C "$SRC/$name" fetch -q origin
+    fi
+    if ! git -C "$SRC/$name" rev-parse --verify --quiet "origin/$ref^{commit}" >/dev/null \
+        && ! git -C "$SRC/$name" rev-parse --verify --quiet "$ref^{commit}" >/dev/null; then
+        git -C "$SRC/$name" fetch -q origin "$ref"
+    fi
     git -C "$SRC/$name" checkout -q --detach "origin/$ref" 2>/dev/null || git -C "$SRC/$name" checkout -q --detach "$ref"
     rm -rf "$SRC/$name/build-opt" # cached pkg-config results would point at an old stage
     cmake -S "$SRC/$name" -B "$SRC/$name/build-opt" "${CMAKE_ARGS[@]}" >"$STAGE/$name-cmake.log"
@@ -69,5 +77,6 @@ if readelf -rW "$STAGE$PREFIX/lib/libhyprtoolkit.so.8" | grep -q '_ZN7CShader'; 
     echo "[check] FAIL: libhyprtoolkit still resolves CShader dynamically (missing -Bsymbolic-functions)" >&2
     exit 1
 fi
+LD_LIBRARY_PATH="$STAGE$PREFIX/lib" "$STAGE$PREFIX/bin/Hyprland" --version | head -3
 LD_LIBRARY_PATH="$STAGE$PREFIX/lib" "$STAGE$PREFIX/bin/Hyprland" --verify-config -c "$ROOT_DIR/example/hyprland.lua" | grep -m1 "config ok"
-echo "[done] staged in $STAGE$PREFIX; install with: sudo STAGE=$STAGE $ROOT_DIR/scripts/install-opt.sh"
+echo "[done] staged in $STAGE$PREFIX; install with: sudo PREFIX=$PREFIX STAGE=$STAGE $ROOT_DIR/scripts/install-opt.sh"

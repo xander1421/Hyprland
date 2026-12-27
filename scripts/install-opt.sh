@@ -11,6 +11,8 @@ set -euo pipefail
 
 ST="${STAGE:-$(getent passwd "${SUDO_USER:-root}" | cut -d: -f6)/.cache/hyprland-fork-stage}"
 P="${PREFIX:-/opt/hyprland-fork}"
+P="${P%/}"
+[[ "$P" =~ ^/[A-Za-z0-9._/+:-]+$ ]] || { echo "invalid PREFIX: $P" >&2; exit 1; }
 SESS=/usr/local/share/wayland-sessions
 
 [ -x "$ST$P/bin/Hyprland" ] && [ -x "$ST$P/bin/start-hyprland" ] || { echo "staged build missing under $ST$P" >&2; exit 1; }
@@ -27,19 +29,19 @@ rm -rf "$P.old"
 mv "$P.new" "$P"
 
 install -d -m 0755 "$SESS"
-cat > "$SESS/hyprland-fork.desktop" <<'EOF'
+cat > "$SESS/hyprland-fork.desktop" <<EOF
 [Desktop Entry]
 Name=Hyprland fork
-Comment=xander1421/Hyprland + aquamarine forks from /opt/hyprland-fork
-Exec=/opt/hyprland-fork/bin/start-hyprland --path /opt/hyprland-fork/bin/Hyprland
+Comment=xander1421/Hyprland + aquamarine forks from $P
+Exec=$P/bin/start-hyprland --path $P/bin/Hyprland
 Type=Application
 DesktopNames=Hyprland
 Keywords=tiling;wayland;compositor;
 EOF
-cat > "$SESS/hyprland-fork-uwsm.desktop" <<'EOF'
+cat > "$SESS/hyprland-fork-uwsm.desktop" <<EOF
 [Desktop Entry]
 Name=Hyprland fork (uwsm-managed)
-Comment=xander1421/Hyprland + aquamarine forks from /opt/hyprland-fork
+Comment=xander1421/Hyprland + aquamarine forks from $P
 Exec=uwsm start -e -D Hyprland hyprland-fork.desktop
 TryExec=uwsm
 DesktopNames=Hyprland
@@ -47,5 +49,4 @@ Type=Application
 EOF
 chmod 0644 "$SESS"/hyprland-fork*.desktop
 
-"$P/bin/Hyprland" --version | head -3
 echo "installed $P; pick 'Hyprland fork (uwsm-managed)' in SDDM"
