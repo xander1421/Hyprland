@@ -12,7 +12,7 @@ set -euo pipefail
 ST="${STAGE:-$(getent passwd "${SUDO_USER:-root}" | cut -d: -f6)/.cache/hyprland-fork-stage}"
 P="${PREFIX:-/opt/hyprland-fork}"
 P="${P%/}"
-[[ "$P" =~ ^/[A-Za-z0-9._/+:-]+$ ]] || { echo "invalid PREFIX: $P" >&2; exit 1; }
+[[ "$P" =~ ^(/[A-Za-z0-9_-][A-Za-z0-9._-]*){2,}$ ]] || { echo "invalid PREFIX: $P" >&2; exit 1; }
 SESS=/usr/local/share/wayland-sessions
 
 [ -x "$ST$P/bin/Hyprland" ] && [ -x "$ST$P/bin/start-hyprland" ] || { echo "staged build missing under $ST$P" >&2; exit 1; }
@@ -21,7 +21,8 @@ SESS=/usr/local/share/wayland-sessions
 rm -rf "$P.new"
 cp -a "$ST$P" "$P.new"
 # build-opt.sh pointed the .pc files at the stage; point them back at the real prefix
-find "$P.new" -name '*.pc' -exec sed -i -E "s|/[^=[:space:]]*$P|$P|g" {} +
+P_RE="${P//./\\.}"
+find "$P.new" -name '*.pc' -exec sed -i -E "s|/[^=[:space:]]*${P_RE}|$P|g" {} +
 chown -R root:root "$P.new"
 chmod -R go-w "$P.new"
 rm -rf "$P.old"
